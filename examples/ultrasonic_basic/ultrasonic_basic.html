@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>초음파 거리계 기본 예제</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+<script src="https://unpkg.com/@gohai/p5.webserial@^1/libraries/p5.webserial.js"
+        onerror="window._wsErr=true"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#060a1a;display:flex;flex-direction:column;align-items:center;
+     justify-content:center;min-height:100vh;
+     font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
+#errBox{display:none;position:fixed;inset:0;background:#000000bb;
+         align-items:center;justify-content:center;z-index:999}
+#errBox.show{display:flex}
+#errInner{background:#0d1524;border:1px solid #1e3a5f;border-radius:16px;
+           padding:30px 38px;max-width:430px;color:#90b4d8;font-size:14px;
+           line-height:1.8;text-align:center}
+#errInner h2{color:#60a5fa;font-size:16px;margin-bottom:10px}
+.ebtn{margin-top:12px;padding:8px 22px;border-radius:8px;border:none;
+       cursor:pointer;font-size:13px;font-family:inherit;margin-right:6px}
+.ebtn-b{background:#1e3a5f;color:#93c5fd}.ebtn-b:hover{background:#1d4ed8}
+.ebtn-g{background:#14532d;color:#4ade80}.ebtn-g:hover{background:#16a34a}
+</style>
+</head><body>
+<div id="errBox"><div id="errInner">
+  <h2 id="eTitle">연결 안내</h2><p id="eMsg"></p><br>
+  <button class="ebtn ebtn-b" id="eBtnC" onclick="tryConn()" style="display:none">포트 연결</button>
+  <button class="ebtn ebtn-g" onclick="startDemo()">🎬 데모 모드</button>
+</div></div>
+<script>
+// ---------- ① 시리얼 연결 공통 코드 (다른 예제와 동일) ----------
+let port=null,portOk=false,buf='',linked=false,demo=false;
+function showErr(t,m,b){document.getElementById('eTitle').textContent=t;
+  document.getElementById('eMsg').innerHTML=m;
+  document.getElementById('eBtnC').style.display=b?'inline-block':'none';
+  document.getElementById('errBox').classList.add('show');}
+function hideErr(){document.getElementById('errBox').classList.remove('show');}
+window.tryConn=()=>{if(portOk)try{port.open(9600);hideErr();}catch(e){}}
+window.startDemo=()=>{demo=true;hideErr();}
+function initSerial(){
+  if(window._wsErr||typeof createSerial==='undefined'){showErr('⚠️ 라이브러리 오류','데모 모드로 실행하세요.',false);return;}
+  if(!('serial' in navigator)){showErr('❌ 브라우저 미지원','<b>Chrome 89+</b> 또는 Edge를 사용하세요.',false);return;}
+  try{port=createSerial();portOk=true;
+    let p=usedSerialPorts();
+    if(p.length)port.open(p[0],9600);
+    else showErr('🔌 연결 필요','아두이노를 USB로 연결하고 시리얼 모니터를 닫은 뒤 포트를 선택하세요.',true);
+  }catch(e){showErr('❌ 오류',e.message,false);}
+}
+// 한 줄("\n"까지) 단위로 읽어서 돌려줌
+function readLine(){
+  if(!portOk||!port){linked=false;return'';}
+  try{if(port.opened()){linked=true;
+    let d=port.readUntil('\n');
+    if(d&&d.length>0){buf+=d;let ls=buf.split('\n');buf=ls.pop();return ls.join('\n');}
+  }else linked=false;}catch(e){linked=false;}
+  return'';
+}
+function statBadge(){
+  let t=demo?'🎬 데모':!portOk?'⚫ 오류':linked?'🟢 연결됨':'🔴 미연결';
+  fill(140,160,190);textSize(11);textAlign(RIGHT,TOP);text(t,width-12,8);
+}
+
+// ---------- ② 거리 데이터 ----------
+const MAX_CM = 200;          // 게이지 최대값 (cm)
+let dist = -1;               // 현재 거리 (-1 = 측정 실패)
+let hist = [];               // 최근 거리 기록 (그래프용)
+let demoT = 0;
+
+// 데모 모드: 아두이노 없이 sin 파형으로 가짜 거리 생성
+function updateDemo(){
+  demoT += 0.016;
+  dist = 100 + 80*sin(demoT*0.8) + random(-2,2);
+}
+
+// 시리얼에서 온 줄을 숫자로 바꿔 dist에 저장
+function parseLines(txt){
+  for(let line of txt.split('\n')){
+    let v = parseFloat(line.trim());
+    if(!isNaN(v)) dist = v;       // -1 도 그대로 저장 → "범위 밖" 표시
+  }
+}
+
+// 거리 → 색 (가까울수록 빨강, 멀수록 초록)
+function distColor(cm){
+  if(cm < 0) return color(90,100,120);
+  let t = constrain(cm/MAX_CM, 0, 1);
+  return lerpColor(color(239,68,68), color(34,197,94), t);
+}
+function distLabel(cm){
+  if(cm < 0)  return '범위 밖';
+  if(cm < 20) return '매우 가까움';
+  if(cm < 60) return '가까움';
+  if(cm < 120)return '보통';
+  return '멀리';
+}
+
+// ---------- ③ p5.js 화면 ----------
+function setup(){
+  createCanvas(640, 420);
+  textFont('Malgun Gothic');
+  initSerial();
+}
+function mousePressed(){          // 클릭해야 포트 선택창이 뜸 (브라우저 보안 정책)
+  if(document.getElementById('errBox').classList.contains('show')) return;  // 안내창 버튼 클릭은 무시
+  if(!demo && portOk && !port.opened()){ try{port.open(9600);}catch(e){} }
+}
+function draw(){
+  background(6,10,26);
+
+  if(demo) updateDemo();
+  else { let t = readLine(); if(t) parseLines(t); }
+
+  hist.push(dist); if(hist.length > 120) hist.shift();
+
+  // 제목
+  fill(140,160,190); textSize(13); textAlign(LEFT,TOP);
+  text('초음파 거리계 · HC-SR04 (TRIG 9 / ECHO 10)', 16, 12);
+  statBadge();
+
+  // 큰 숫자
+  let c = distColor(dist);
+  fill(c); textAlign(CENTER,CENTER); textSize(72);
+  text(dist < 0 ? '--' : dist.toFixed(1), width/2, 110);
+  textSize(20); fill(180,200,230);
+  text(dist < 0 ? '측정 실패' : 'cm', width/2, 160);
+  textSize(16); fill(c);
+  text(distLabel(dist), width/2, 190);
+
+  // 게이지 바
+  let gx=40, gy=225, gw=width-80, gh=22;
+  noStroke(); fill(20,30,55); rect(gx,gy,gw,gh,11);
+  if(dist >= 0){
+    let w = map(constrain(dist,0,MAX_CM), 0, MAX_CM, 0, gw);
+    fill(c); rect(gx,gy,w,gh,11);
+  }
+  fill(120,140,170); textSize(10); textAlign(LEFT,TOP);
+  text('0', gx, gy+gh+4); textAlign(RIGHT,TOP); text(MAX_CM+' cm', gx+gw, gy+gh+4);
+
+  // 최근 12초 그래프
+  let px=40, py=275, pw=width-80, ph=110;
+  fill(12,18,36); rect(px,py,pw,ph,8);
+  stroke(30,45,75); for(let i=1;i<4;i++) line(px, py+ph*i/4, px+pw, py+ph*i/4);
+  noFill(); stroke(96,165,250); strokeWeight(2);
+  beginShape();
+  for(let i=0;i<hist.length;i++){
+    if(hist[i] < 0) continue;
+    let x = map(i, 0, 119, px, px+pw);
+    let y = map(constrain(hist[i],0,MAX_CM), 0, MAX_CM, py+ph-4, py+4);
+    vertex(x,y);
+  }
+  endShape(); strokeWeight(1); noStroke();
+  fill(120,140,170); textSize(10); textAlign(LEFT,TOP);
+  text('최근 거리 변화', px+6, py+6);
+
+  // 안내
+  fill(90,110,140); textSize(11); textAlign(CENTER,BOTTOM);
+  text(demo ? '데모 모드 실행 중 (가짜 데이터)' : '연결이 안 되면 화면을 클릭해 포트를 선택하세요', width/2, height-8);
+}
+</script>
+</body></html>
