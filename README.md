@@ -40,6 +40,7 @@
 | 파일 | 설명 |
 |---|---|
 | `index.html` | 탐색기 본체. 58개 아두이노·p5.js 소스코드가 모두 내장된 단일 파일 |
+| `examples/ultrasonic_basic/` | **초음파 거리계 기본 예제**. UNO R3 + HC-SR04 → USB 시리얼 → p5.js 대시보드. 시리얼 연동을 처음 배울 때 여기서 시작 ([설명](examples/ultrasonic_basic/README.md)) |
 
 ## 라이선스 / 이용
 
