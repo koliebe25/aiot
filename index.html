@@ -238,63 +238,6 @@ body{background:var(--bg);color:var(--text);font-family:'Noto Sans KR',sans-seri
 }
 .p5-step-text{font-size:18px;color:var(--text3);line-height:1.5;padding-top:3px}
 
-/* 소스코드 탭 */
-.code-tab-header{margin-bottom:16px}
-.code-tab-header h3{font-size:21px;font-weight:600;color:var(--text);margin-bottom:6px}
-.code-tab-header p{font-size:20px;color:var(--text3);line-height:1.6}
-.code-options{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-.code-opt-btn{
-  display:flex;align-items:center;gap:8px;
-  background:var(--surface2);border:1px solid var(--border);
-  color:var(--text2);font-size:20px;font-weight:500;
-  padding:10px 16px;border-radius:var(--radius-sm);cursor:pointer;
-  transition:all .15s;font-family:inherit;
-}
-.code-opt-btn:hover{border-color:var(--accent);color:var(--text)}
-.code-opt-btn.selected{border-color:var(--accent);background:#eff6ff;color:#1d4ed8}
-.generate-btn{
-  display:flex;align-items:center;gap:8px;
-  background:var(--accent);border:none;color:#fff;
-  font-size:20px;font-weight:600;padding:10px 20px;
-  border-radius:var(--radius-sm);cursor:pointer;
-  transition:all .15s;font-family:inherit;margin-top:16px;
-}
-.generate-btn:hover{background:#2563eb}
-.generate-btn:disabled{opacity:.5;cursor:not-allowed}
-.code-output{margin-top:20px;display:none}
-.code-output.show{display:block}
-.code-block-wrap{
-  background:#f8fafc;border:1px solid var(--border);
-  border-radius:var(--radius-sm);overflow:hidden;margin-bottom:14px;
-}
-.code-block-header{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:8px 14px;background:var(--surface2);border-bottom:1px solid var(--border);
-}
-.code-lang-label{font-size:16px;font-weight:600;color:var(--text3);letter-spacing:.04em}
-.copy-btn{
-  background:none;border:1px solid var(--border);color:var(--text3);
-  font-size:16px;padding:3px 10px;border-radius:6px;cursor:pointer;
-  transition:all .15s;font-family:inherit;
-}
-.copy-btn:hover{border-color:var(--border2);color:var(--text)}
-.copy-btn.copied{border-color:#22c55e;color:#15803d}
-.code-pre{
-  padding:14px 16px;overflow-x:auto;
-  font-family:'JetBrains Mono',monospace;font-size:15px;line-height:1.65;
-  color:#1f2b3d;margin:0;white-space:pre;
-}
-/* 키워드 하이라이트 (간단) */
-.kw-arduino .code-pre{color:#1f2b3d}
-.kw-p5 .code-pre{color:#1f2b3d}
-
-.loading-box{
-  display:flex;align-items:center;gap:10px;
-  padding:16px;color:var(--text3);font-size:20px;
-}
-.spinner{width:26px;height:26px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
-@keyframes spin{to{transform:rotate(360deg)}}
-
 .no-result{
   text-align:center;padding:80px 24px;color:var(--text3);
   grid-column:1/-1;
@@ -371,8 +314,6 @@ let curCat = 'all';
 let curDiff = 'all';
 let curQuery = '';
 let selectedProject = null;
-let codeType = 'both';   // 'arduino' | 'p5js' | 'both'
-let generatedCode = {};  // {arduino:'...', p5:'...'}
 
 // ── 유틸 ────────────────────────────────────────────────────
 const qs = s => document.querySelector(s);
@@ -508,8 +449,6 @@ function renderGrid(){
 // ── 모달 열기 ──────────────────────────────────────────────
 function openModal(p){
   selectedProject = p;
-  generatedCode = {};
-  codeType = 'both';
   const meta = CAT_META[p.cat];
 
   qs('#mTitle').textContent = p.title;
@@ -650,192 +589,6 @@ function renderP5Tab(panel, p){
   `;
 }
 
-function renderCodeTab(panel, p){
-  panel.innerHTML = `
-    <div class="code-tab-header">
-      <h3>소스코드 생성</h3>
-      <p>아래에서 원하는 코드 유형을 선택하고 "Claude에게 요청" 버튼을 누르면 이 프로젝트에 맞는 코드를 실시간으로 생성해 드립니다.</p>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:6px">
-      <p style="font-size:18px;font-weight:600;color:var(--text2)">코드 유형 선택</p>
-      <div class="code-options" id="codeOptions">
-        <button class="code-opt-btn selected" data-type="both">🔧+💻 아두이노 + p5.js 모두</button>
-        <button class="code-opt-btn" data-type="arduino">🔧 아두이노 코드만</button>
-        <button class="code-opt-btn" data-type="p5js">💻 p5.js 코드만</button>
-      </div>
-    </div>
-    <button class="generate-btn" id="generateBtn" onclick="generateCode()">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <polygon points="5 3 19 12 5 21 5 3"/>
-      </svg>
-      Claude에게 코드 요청하기
-    </button>
-    <div class="code-output" id="codeOutput"></div>
-  `;
-
-  // 옵션 버튼 선택
-  panel.querySelectorAll('.code-opt-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      panel.querySelectorAll('.code-opt-btn').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
-      codeType = btn.dataset.type;
-    });
-  });
-}
-
-// ── Claude API 코드 생성 ──────────────────────────────────
-async function generateCode(){
-  const p = selectedProject;
-  if(!p) return;
-
-  const btn = qs('#generateBtn');
-  const output = qs('#codeOutput');
-  btn.disabled = true;
-
-  const partsStr = p.parts.map(pt => `- ${pt[0]}: ${pt[1]}`).join('\n');
-  const ideasStr = p.ideas.map((idea, i) => `${i+1}. ${idea}`).join('\n');
-
-  const typeMap = {
-    both: '아두이노 코드와 p5.js 대시보드 코드 모두',
-    arduino: '아두이노 코드만',
-    p5js: 'p5.js 대시보드 코드만',
-  };
-
-  const prompt = `초등학생 대상 "AIoT 스마트 시티 발명톤" 프로젝트의 ${typeMap[codeType]}를 작성해주세요.
-
-## 프로젝트 정보
-- 제목: ${p.title}
-- 카테고리: ${p.cat}
-- 설치 공간: ${p.space}  
-- 난이도: ${p.diff}
-- 해결 문제: ${p.prob}
-
-## 사용 부품
-${partsStr}
-
-## 핵심 아이디어
-${ideasStr}
-
-## 시리얼 통신 형식
-${p.p5}
-
-## 요구사항
-${codeType !== 'p5js' ? `
-### 아두이노 코드 요구사항
-- 아두이노 UNO 기준으로 작성
-- 모든 주석은 한글로 작성
-- 핀 번호를 상단에 #define으로 명확히 정의
-- 주요 로직 흐름을 주석으로 설명
-- Serial.println()으로 p5.js와 통신하는 부분 포함
-- 완전히 동작하는 코드 (setup + loop 포함)
-` : ''}
-${codeType !== 'arduino' ? `
-### p5.js 대시보드 요구사항
-- 완전한 단일 HTML 파일로 작성 (CSS, JS 모두 포함)
-- p5.webserial 라이브러리 사용 (CDN: https://unpkg.com/@gohai/p5.webserial@^1/libraries/p5.webserial.js)
-- Web Serial API를 통해 아두이노 데이터 실시간 수신
-- 포트 미연결 시 연결 안내 화면 표시
-- 포트 = null로 초기화하고 createSerial() 호출 전 라이브러리 로드 확인
-- 모든 주석은 한글로 작성
-- 시각적으로 보기 좋은 다크 테마 UI
-- 데모 버튼 추가 (아두이노 없이도 테스트 가능)
-` : ''}
-
-초등학생 수준에서 이해하기 쉽게, 그리고 교육적 가치가 높도록 작성해주세요.`;
-
-  // 로딩 표시
-  output.style.display = 'block';
-  output.innerHTML = `
-    <div class="loading-box">
-      <div class="spinner"></div>
-      <span>Claude가 "${p.title}" 프로젝트 코드를 생성하고 있습니다…</span>
-    </div>
-  `;
-
-  try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        model: "claude-sonnet-4-20250514",
-        max_tokens: 1000,
-        messages: [{role: "user", content: prompt}]
-      })
-    });
-
-    const data = await res.json();
-    const text = data.content?.[0]?.text || '';
-
-    // 코드 블록 파싱
-    const blocks = [];
-    const codeRegex = /```(\w*)\n?([\s\S]*?)```/g;
-    let match;
-    let hasBlocks = false;
-    while((match = codeRegex.exec(text)) !== null){
-      hasBlocks = true;
-      blocks.push({lang: match[1] || 'code', code: match[2].trim()});
-    }
-
-    if(!hasBlocks){
-      // 코드 블록 없으면 전체 텍스트를 하나의 블록으로
-      blocks.push({lang:'text', code: text});
-    }
-
-    // 설명 텍스트 추출 (코드 블록 제외)
-    const descText = text.replace(/```[\s\S]*?```/g,'').trim();
-
-    let html = '';
-    if(descText){
-      html += `<div style="font-size:20px;color:var(--text2);line-height:1.7;margin-bottom:16px;padding:12px;background:var(--surface2);border-radius:var(--radius-sm);border:1px solid var(--border)">${escHtml(descText).replace(/\n/g,'<br>')}</div>`;
-    }
-
-    blocks.forEach((b, i) => {
-      const langLabel = getLangLabel(b.lang);
-      html += `
-        <div class="code-block-wrap">
-          <div class="code-block-header">
-            <span class="code-lang-label">${langLabel}</span>
-            <button class="copy-btn" onclick="copyCode(this, ${i})">복사</button>
-          </div>
-          <pre class="code-pre" id="codeBlock${i}">${escHtml(b.code)}</pre>
-        </div>
-      `;
-      generatedCode[i] = b.code;
-    });
-
-    output.innerHTML = html;
-
-  } catch(e) {
-    output.innerHTML = `
-      <div style="padding:16px;background:#fef2f2;border:1px solid #fecaca;border-radius:var(--radius-sm);font-size:20px;color:#b91c1c">
-        ⚠️ 코드 생성 중 오류가 발생했습니다: ${escHtml(String(e))}<br>
-        <br>잠시 후 다시 시도해주세요.
-      </div>
-    `;
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-function getLangLabel(lang){
-  const map = {
-    'cpp':'🔧 Arduino (C++)', 'c':'🔧 Arduino (C)', 'arduino':'🔧 Arduino',
-    'javascript':'💻 p5.js (JavaScript)', 'js':'💻 p5.js (JavaScript)',
-    'html':'💻 p5.js Dashboard (HTML)', 'text':'📄 설명',
-    'bash':'⌨️ 터미널', 'json':'📋 JSON',
-  };
-  return map[lang.toLowerCase()] || `📄 ${lang||'Code'}`;
-}
-
-function copyCode(btn, idx){
-  const code = generatedCode[idx] || qs(`#codeBlock${idx}`)?.textContent || '';
-  navigator.clipboard.writeText(code).then(() => {
-    btn.textContent = '✓ 복사됨';
-    btn.classList.add('copied');
-    setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('copied'); }, 2000);
-  });
-}
-
 // ── 모달 닫기 ──────────────────────────────────────────────
 function closeModal(e){
   if(e.target === qs('#overlay')) closeModalDirect();
@@ -853,10 +606,6 @@ qs('#searchInput').addEventListener('input', e => {
   renderGrid();
 });
 
-// ── 초기 실행 ─────────────────────────────────────────────
-renderStats();
-renderCatPills();
-renderGrid();
 function renderCodeTab(panel, p){
   const pid = String(p.id);
   const src  = SOURCE_CODES[pid];
@@ -998,6 +747,11 @@ function togPre(btn, preId){
     pre.dataset.exp='1'; pre.style.maxHeight='440px'; btn.textContent='접기';
   }
 }
+
+// ── 초기 실행 ─────────────────────────────────────────────
+renderStats();
+renderCatPills();
+renderGrid();
 
 </script>
 </body>
