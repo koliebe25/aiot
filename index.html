@@ -329,7 +329,7 @@ function renderStats(){
     {val:PROJECTS.length+'개',lbl:'전체 프로젝트'},
     {val:cats.length+'개',lbl:'카테고리'},
     {val:newCount+'개',lbl:'신규 아이디어'},
-    {val:'58개',lbl:'아두이노+p5.js'},
+    {val:PROJECTS.length+'개',lbl:'아두이노+p5.js'},
   ];
   qs('#heroStats').innerHTML = stats.map(s=>`<div class="stat"><span class="stat-val">${s.val}</span><span class="stat-lbl">${s.lbl}</span></div>`).join('');
 }
